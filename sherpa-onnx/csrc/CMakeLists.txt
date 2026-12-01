@@ -132,6 +132,7 @@ set(sources
   online-transducer-nemo-model.cc
   online-wenet-ctc-model-config.cc
   online-wenet-ctc-model.cc
+  online-zapformer-transducer-model.cc
   online-zipformer-transducer-model.cc
   online-zipformer2-ctc-model-config.cc
   online-zipformer2-ctc-model.cc
@@ -838,6 +839,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     forced-aligner-test.cc
     lfr-test.cc
     math-test.cc
+    offline-ctc-fst-decoder-config-test.cc
     offline-recognizer-canary-impl-test.cc
     offline-recognizer-cohere-transcribe-impl-test.cc
     offline-recognizer-ctc-impl-test.cc
@@ -852,6 +854,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-whisper-timestamp-rules-test.cc
     packed-sequence-test.cc
     pad-sequence-test.cc
+    online-ctc-fst-decoder-config-test.cc
     online-stream-test.cc
     online-recognizer-result-test.cc
     online-recognizer-transducer-impl-test.cc
@@ -871,6 +874,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     list(APPEND sherpa_onnx_test_srcs
       offline-tts-frontend-test.cc
       sentence-piece-tokenizer-test.cc
+      offline-tts-frontend-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )
   endif()
