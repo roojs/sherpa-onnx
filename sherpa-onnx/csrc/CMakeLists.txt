@@ -16,6 +16,7 @@ set(sources
   cat.cc
   circular-buffer.cc
   context-graph.cc
+  cpu-limit.cc
   endpoint.cc
   fa-feature-extractor.cc
   fa-lexicon.cc
@@ -30,6 +31,7 @@ set(sources
   kaldi-ivector.cc
   kaldi-model-config.cc
   kaldi-model.cc
+  kaldi-stream-state.cc
   keyword-spotter-impl.cc
   keyword-spotter.cc
   lfr.cc
@@ -839,11 +841,13 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     cat-test.cc
     circular-buffer-test.cc
     context-graph-test.cc
+    cpu-limit-test.cc
     fa-lexicon-test.cc
     forced-aligner-test.cc
     kaldi-decoder-test.cc
     kaldi-ivector-test.cc
     kaldi-model-config-test.cc
+    kaldi-stream-state-test.cc
     lfr-test.cc
     math-test.cc
     offline-ctc-fst-decoder-config-test.cc
@@ -881,7 +885,10 @@ if(SHERPA_ONNX_ENABLE_TESTS)
   )
   if(SHERPA_ONNX_ENABLE_TTS)
     list(APPEND sherpa_onnx_test_srcs
+      character-lexicon-test.cc
+      melo-tts-lexicon-test.cc
       offline-tts-frontend-test.cc
+      offline-tts-kitten-impl-test.cc
       sentence-piece-tokenizer-test.cc
       offline-tts-supertonic-unicode-processor-test.cc
     )
