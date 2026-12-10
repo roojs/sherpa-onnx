@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "sherpa-onnx/csrc/online-stream.h"
 #include "sherpa-onnx/csrc/resample.h"
 #include "sherpa-onnx/csrc/vad-model.h"
 
@@ -24,19 +25,21 @@ class FakeVadModel : public VadModel {
   explicit FakeVadModel(std::vector<bool> pattern)
       : pattern_(std::move(pattern)) {}
 
-  bool IsSpeech(const float* samples, int32_t n,
-                VadModelState* state) override {
+  bool IsSpeech(const float *samples, int32_t n,
+                VadModelState *state) override {
     int32_t k = state->current_sample;
     state->current_sample += 1;
     return pattern_[k % pattern_.size()];
   }
 
-  float Compute(const float* samples, int32_t n,
-                VadModelState* state) override {
+  float Compute(const float *samples, int32_t n,
+                VadModelState *state) override {
     return 0.5;
   }
 
   int32_t WindowSize() const override { return window_size_; }
+
+  int32_t SampleRate() const override { return 16000; }
 
   int32_t WindowShift() const override { return window_shift_; }
 
@@ -74,7 +77,7 @@ std::vector<float> Window(float value) {
 }  // namespace
 
 TEST(VadStreamState, WindowBoundary) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({false});
 
   auto samples = Window(0);
@@ -96,7 +99,7 @@ TEST(VadStreamState, WindowBoundary) {
 }
 
 TEST(VadStreamState, SavesSegmentWhenSpeechEnds) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({true, true, false});
 
   for (int32_t i = 0; i < 3; ++i) {
@@ -109,7 +112,7 @@ TEST(VadStreamState, SavesSegmentWhenSpeechEnds) {
   EXPECT_FALSE(state.IsSpeechDetected());
   EXPECT_FALSE(state.Empty());
 
-  const SpeechSegment& segment = state.Front();
+  const SpeechSegment &segment = state.Front();
   EXPECT_EQ(segment.start, 0);
   ASSERT_EQ(segment.samples.size(), 3u * 512);
   // The first two windows are speech and the last one is silence, which
@@ -126,8 +129,8 @@ TEST(VadStreamState, TwoStreamsAreIndependent) {
   VadModelConfig config = TestConfig();
   FakeVadModel model({true, false, false, true});
 
-  VadStreamState first(config, 60);
-  VadStreamState second(config, 60);
+  VadStreamState first(config, 16000, 60);
+  VadStreamState second(config, 16000, 60);
 
   for (int32_t i = 0; i < 3; ++i) {
     auto samples = Window(0.01f);
@@ -164,7 +167,7 @@ TEST(VadStreamState, TwoStreamsAreIndependent) {
 }
 
 TEST(VadStreamState, FlushSavesOpenSegment) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({true, true});
 
   for (int32_t i = 0; i < 2; ++i) {
@@ -186,7 +189,7 @@ TEST(VadStreamState, FlushSavesOpenSegment) {
 }
 
 TEST(VadStreamState, ResetClearsEverything) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({true});
 
   auto samples = Window(0.01f);
@@ -207,7 +210,7 @@ TEST(VadStreamState, ResetClearsEverything) {
 }
 
 TEST(VadStreamState, ResamplesInput) {
-  VadStreamState state(TestConfig(), 60);
+  VadStreamState state(TestConfig(), 16000, 60);
   FakeVadModel model({false});
 
   // 3:1 resampling: 4710 samples at 48 kHz are 1570 samples at 16 kHz,
@@ -231,6 +234,36 @@ TEST(VadStreamState, ResamplesInput) {
   // windows, not dropped.
   state.Flush(&model);
   EXPECT_TRUE(state.Empty());
+}
+
+TEST(VadStreamState, InputFinishedReleasesResamplerTail) {
+  OnlineStream stream;
+  stream.SetVadStreamState(
+      std::make_unique<VadStreamState>(TestConfig(), 16000, 60));
+  auto *state = stream.GetVadStreamState();
+  FakeVadModel model({true});
+
+  // Exactly one output window, but the resampler retains its last samples
+  // until InputFinished(). This must finish VAD input, not ASR features.
+  std::vector<float> audio(3 * 512, 0.1f);
+  stream.AcceptWaveform(48000, audio.data(), audio.size());
+  EXPECT_FALSE(state->IsReady(&model));
+  stream.InputFinished();
+  stream.InputFinished();  // Idempotent: do not append the tail twice.
+  ASSERT_TRUE(state->IsReady(&model));
+  state->Process(&model);
+  EXPECT_FALSE(state->IsReady(&model));
+  state->Flush(&model);
+  ASSERT_FALSE(state->Empty());
+  EXPECT_EQ(state->Front().samples.size(), 512u);
+
+  EXPECT_NO_THROW(stream.AcceptWaveform(48000, audio.data(), audio.size()));
+  EXPECT_FALSE(state->IsReady(&model));
+  EXPECT_EQ(state->Front().samples.size(), 512u);
+  state->Reset();
+  stream.AcceptWaveform(48000, audio.data(), audio.size());
+  stream.InputFinished();
+  ASSERT_TRUE(state->IsReady(&model));
 }
 
 }  // namespace sherpa_onnx

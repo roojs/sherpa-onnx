@@ -5,24 +5,29 @@
 #include "sherpa-onnx/csrc/vad-stream-state.h"
 
 #include <algorithm>
+#include <memory>
+#include <queue>
 #include <utility>
+#include <vector>
 
 #include "sherpa-onnx/csrc/macros.h"
 #include "sherpa-onnx/csrc/resample.h"
 
 namespace sherpa_onnx {
 
-VadStreamState::VadStreamState(const VadModelConfig& config,
-                               float buffer_size_in_seconds)
-    : buffer_(
-          static_cast<int32_t>(buffer_size_in_seconds * config.sample_rate)),
-      config_(config) {
+VadStreamState::VadStreamState(const VadModelConfig &config,
+                               int32_t sample_rate,
+                               float buffer_size_in_seconds,
+                               std::shared_ptr<const void> owner)
+    : owner_(std::move(owner)),
+      buffer_(static_cast<int32_t>(buffer_size_in_seconds * sample_rate)),
+      config_(config),
+      sample_rate_(sample_rate) {
   if (!config_.silero_vad.model.empty()) {
     max_utterance_length_ =
-        config_.sample_rate * config_.silero_vad.max_speech_duration;
+        sample_rate_ * config_.silero_vad.max_speech_duration;
   } else if (!config_.ten_vad.model.empty()) {
-    max_utterance_length_ =
-        config_.sample_rate * config_.ten_vad.max_speech_duration;
+    max_utterance_length_ = sample_rate_ * config_.ten_vad.max_speech_duration;
   } else {
     SHERPA_ONNX_LOGE("Unsupported VAD model");
     SHERPA_ONNX_EXIT(-1);
@@ -32,22 +37,29 @@ VadStreamState::VadStreamState(const VadModelConfig& config,
 VadStreamState::~VadStreamState() = default;
 
 void VadStreamState::AcceptWaveform(int32_t sampling_rate,
-                                    const float* waveform, int32_t n) {
-  std::lock_guard<std::mutex> lock(mutex_);
+                                    const float *waveform, int32_t n) {
+  std::scoped_lock lock(mutex_);
 
-  if (!resampler_ && sampling_rate != config_.sample_rate) {
+  if (input_finished_) {
+    SHERPA_ONNX_LOGE(
+        "Ignoring audio received after InputFinished(); "
+        "reset the VAD stream before supplying more samples");
+    return;
+  }
+
+  if (!resampler_ && sampling_rate != sample_rate_) {
     SHERPA_ONNX_LOGE(
         "Creating a resampler:\n"
         "   in_sample_rate: %d\n"
         "   output_sample_rate: %d\n",
-        sampling_rate, config_.sample_rate);
+        sampling_rate, sample_rate_);
 
-    float min_freq = std::min<int32_t>(sampling_rate, config_.sample_rate);
+    float min_freq = std::min<int32_t>(sampling_rate, sample_rate_);
     float lowpass_cutoff = 0.99 * 0.5 * min_freq;
 
     int32_t lowpass_filter_width = 6;
     resampler_ = std::make_unique<LinearResample>(
-        sampling_rate, config_.sample_rate, lowpass_cutoff, lowpass_filter_width);
+        sampling_rate, sample_rate_, lowpass_cutoff, lowpass_filter_width);
   }
 
   if (resampler_) {
@@ -68,8 +80,24 @@ void VadStreamState::AcceptWaveform(int32_t sampling_rate,
   samples_.insert(samples_.end(), waveform, waveform + n);
 }
 
+void VadStreamState::FlushResamplerLocked() {
+  if (resampler_) {
+    std::vector<float> tail;
+    resampler_->Resample(nullptr, 0, true, &tail);
+    samples_.insert(samples_.end(), tail.begin(), tail.end());
+  }
+}
+
+void VadStreamState::InputFinished() {
+  std::scoped_lock lock(mutex_);
+  if (!input_finished_) {
+    FlushResamplerLocked();
+    input_finished_ = true;
+  }
+}
+
 bool VadStreamState::IsReady(const VadModel *model) const {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   return IsReadyLocked(model);
 }
 
@@ -79,7 +107,7 @@ bool VadStreamState::IsReadyLocked(const VadModel *model) const {
 }
 
 void VadStreamState::Process(VadModel *model) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   ProcessLocked(model);
 }
 
@@ -180,19 +208,17 @@ void VadStreamState::ProcessLocked(VadModel *model) {
   }
 }
 
-float VadStreamState::Compute(VadModel* model, const float* samples,
+float VadStreamState::Compute(VadModel *model, const float *samples,
                               int32_t n) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
   return model->Compute(samples, n, &model_state_);
 }
 
-void VadStreamState::Flush(VadModel* model) {
-  std::lock_guard<std::mutex> lock(mutex_);
+void VadStreamState::Flush(VadModel *model) {
+  std::scoped_lock lock(mutex_);
 
-  if (resampler_) {
-    std::vector<float> tail;
-    resampler_->Resample(nullptr, 0, true, &tail);
-    samples_.insert(samples_.end(), tail.begin(), tail.end());
+  if (!input_finished_) {
+    FlushResamplerLocked();
   }
 
   while (IsReadyLocked(model)) {
@@ -233,7 +259,7 @@ void VadStreamState::Flush(VadModel* model) {
 }
 
 void VadStreamState::Reset() {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
 
   model_state_ = VadModelState{};
 
@@ -243,6 +269,7 @@ void VadStreamState::Reset() {
   samples_.clear();
   read_pos_ = 0;
   resampler_.reset();
+  input_finished_ = false;
 
   start_ = -1;
 
@@ -251,14 +278,14 @@ void VadStreamState::Reset() {
 }
 
 const SpeechSegment &VadStreamState::Front() const {
-  static SpeechSegment tmp;
+  static const SpeechSegment tmp;
 
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::scoped_lock lock(mutex_);
 
   if (segments_.empty()) {
     SHERPA_ONNX_LOGE(
-        "Make sure you call this method only when Empty() returns false; "
-        "Return an empty segment");
+        "Warning: accessing an empty VAD segment queue; "
+        "returning an empty segment");
     return tmp;
   }
 
