@@ -87,6 +87,14 @@ is allowed and Doxygen is available, run `doxygen Doxyfile` from
 
 - CMake options are in the root `CMakeLists.txt`; inspect the existing build
   configuration before reusing `build/`. Platform builds use `build-*.sh`.
+- When updating ONNX Runtime, inspect the relevant tagged release metadata for
+  both `microsoft/onnxruntime` and `csukuangfj/onnxruntime-libs` without
+  downloading library archives. Update only platforms and variants that have a
+  matching release asset, and use each asset's published SHA-256 digest in
+  CMake `URL_HASH` values. Also check `Package.swift`, `cmake/`, platform
+  `build-*.sh` defaults, CUDA build and wheel matrix generators, and CI version
+  matrices. Keep older pins for variants without a matching release asset and
+  verify that URLs, archive names, hashes, and extracted directory names agree.
 - Typical native build: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, then
   `cmake --build build -j 6`. C++ tests require `SHERPA_ONNX_ENABLE_TESTS=ON`;
   register new tests in `sherpa_onnx_test_srcs` and run focused `ctest -R` checks.
@@ -99,7 +107,9 @@ is allowed and Doxygen is available, run `doxygen Doxyfile` from
   Search the whole repo for other link/package lists, including CI.
 - Follow existing C/C++ formatting, header guards, and copyright headers.
   Use blank lines generously to separate logical steps, branches, and groups of
-  related members, following nearby files.
+  related members, following nearby files. In every struct, put a blank line
+  between each documented member and the next member so that each field and its
+  comment form a separate, readable group.
   Prefer Eigen operations over handwritten element-wise loops when practical.
   `./scripts/check_style_cpplint.sh 1` checks uncommitted changes.
   After changing C++ code, run both `./scripts/check_style_cpplint.sh 1` and

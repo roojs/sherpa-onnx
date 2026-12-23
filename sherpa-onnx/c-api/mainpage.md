@@ -24,6 +24,7 @@ The generated docs include the public APIs for:
 - linear resampling
 - offline speaker diarization
 - offline and online speech enhancement
+- offline machine translation
 
 ## Model-specific documentation
 
@@ -43,6 +44,10 @@ Each model family has its own documentation page with config examples:
 - @ref speaker_embedding — Speaker Embedding: extraction, enrollment, search, verification
 - @ref spoken_language_id — Spoken Language Identification: Whisper-based
 - @ref keyword_spotting — Keyword Spotting: Zipformer KWS
+- @ref machine_translation — Offline machine translation with VoxNexus-MT
+- Offline machine translation is available through
+  `SherpaOnnxCreateOfflineMachineTranslation()` and the
+  `offline-machine-translation-c-api.c` example.
 - @ref resampler — Linear Resampler
 
 The C API also includes HarmonyOS-specific constructor variants where
@@ -134,6 +139,7 @@ Useful examples include:
 - [`offline-tts-piper-vi-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/offline-tts-piper-vi-c-api.c)
 
 **Other features (C API):**
+- [`online-speaker-diarization-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/online-speaker-diarization-c-api.c) (Nemotron 3)
 - [`vad-whisper-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-whisper-c-api.c) (Silero, TEN, and FireRed VAD)
 - [`vad-sense-voice-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-sense-voice-c-api.c)
 - [`vad-moonshine-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/vad-moonshine-c-api.c)
@@ -144,6 +150,7 @@ Useful examples include:
 - [`kws-c-api.c`](https://github.com/k2-fsa/sherpa-onnx/blob/master/c-api-examples/kws-c-api.c)
 
 **C++ API examples:**
+- [`online-speaker-diarization-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/online-speaker-diarization-cxx-api.cc) (Nemotron 3)
 - [`vosk-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/vosk-cxx-api.cc)
 - [`streaming-vosk-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/streaming-vosk-cxx-api.cc)
 - [`streaming-zipformer-cxx-api.cc`](https://github.com/k2-fsa/sherpa-onnx/blob/master/cxx-api-examples/streaming-zipformer-cxx-api.cc)

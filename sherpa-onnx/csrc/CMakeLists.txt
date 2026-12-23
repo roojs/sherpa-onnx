@@ -876,6 +876,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     offline-recognizer-funasr-nano-impl-test.cc
     offline-recognizer-kaldi-impl-test.cc
     offline-recognizer-moonshine-v2-impl-test.cc
+    offline-recognizer-paraformer-impl-test.cc
     offline-recognizer-qwen3-asr-impl-test.cc
     offline-recognizer-shared-rng-test.cc
     offline-recognizer-transducer-impl-test.cc
@@ -896,6 +897,7 @@ if(SHERPA_ONNX_ENABLE_TESTS)
     session-test.cc
     slice-test.cc
     stack-test.cc
+    symbol-table-test.cc
     t5gemma2-tokenizer-test.cc
     text-utils-test.cc
     text2token-test.cc
