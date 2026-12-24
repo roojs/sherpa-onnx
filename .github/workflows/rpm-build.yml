@@ -54,9 +54,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: debian/vendor
-          key: vendor-v1-${{ inputs.refresh_cache && github.run_id || 'stable' }}-${{ hashFiles('debian/vendor-fetch.sh') }}
+          key: vendor-v2-${{ inputs.refresh_cache && github.run_id || 'stable' }}-${{ hashFiles('debian/vendor-fetch.sh') }}
           restore-keys: |
-            vendor-v1-stable-
+            vendor-v2-stable-
 
       - name: Install build dependencies
         run: |
@@ -87,7 +87,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: debian/vendor
-          key: vendor-v1-stable-${{ hashFiles('debian/vendor-fetch.sh') }}
+          key: vendor-v2-stable-${{ hashFiles('debian/vendor-fetch.sh') }}
 
       - name: Sync version from tag
         if: startsWith(github.ref, 'refs/tags/v')

@@ -21,8 +21,12 @@ fetch_one() {
   local dest="${VENDOR_DIR}/${name}"
   local tarball="${CACHE_DIR}/${name}-${version}.${ext}"
   local stamp="${dest}/.sherpa-vendor-ok"
+  local want="${version} ${sha256}"
 
-  if [ -f "$stamp" ] && [ -f "${dest}/CMakeLists.txt" ]; then
+  # Stamp records version + hash so a restored cache from an older pin is
+  # discarded. A bare stamp file from earlier packaging is treated as stale.
+  if [ -f "$stamp" ] && [ -f "${dest}/CMakeLists.txt" ] &&
+     [ "$(cat "$stamp")" = "$want" ]; then
     echo "Using existing ${dest}" >&2
     return 0
   fi
@@ -56,7 +60,7 @@ fetch_one() {
          ;;
     *) tar -xzf "$tarball" -C "$dest" --strip-components=1 ;;
   esac
-  touch "$stamp"
+  printf '%s\n' "$want" > "$stamp"
   echo "Ready ${dest}" >&2
 }
 
