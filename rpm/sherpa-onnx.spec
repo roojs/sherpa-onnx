@@ -55,7 +55,10 @@ This package contains headers and pkg-config metadata for the C API.
 
 %build
 test -f debian/vendor/kaldi-native-fbank/CMakeLists.txt \
+  -a -f debian/vendor/kaldi-native-io/CMakeLists.txt \
+  -a -f debian/vendor/utf8proc/CMakeLists.txt \
   -a -f debian/vendor/kaldi-decoder/CMakeLists.txt \
+  -a -f debian/vendor/kaldi-hmm-gmm/CMakeLists.txt \
   -a -f debian/vendor/simple-sentencepiece/CMakeLists.txt \
   -a -f debian/vendor/kissfft/CMakeLists.txt \
   -a -f debian/vendor/kaldifst/CMakeLists.txt \

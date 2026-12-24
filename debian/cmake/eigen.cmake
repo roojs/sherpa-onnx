@@ -1,6 +1,8 @@
 # Offline: debian/vendor/eigen instead of FetchContent.
 # (Distro libeigen3-dev is 3.x; upstream kaldi-decoder pins 5.0.1.)
 
+include_guard(GLOBAL)
+
 if(NOT SHERPA_DEBIAN_VENDOR_DIR)
   set(SHERPA_DEBIAN_VENDOR_DIR "${CMAKE_SOURCE_DIR}/debian/vendor")
 endif()

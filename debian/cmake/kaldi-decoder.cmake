@@ -1,5 +1,7 @@
 # Offline packaging: use debian/vendor trees instead of FetchContent.
 
+include_guard(GLOBAL)
+
 if(NOT SHERPA_DEBIAN_VENDOR_DIR)
   set(SHERPA_DEBIAN_VENDOR_DIR "${CMAKE_SOURCE_DIR}/debian/vendor")
 endif()

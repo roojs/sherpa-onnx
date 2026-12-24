@@ -2,8 +2,8 @@
 # Download and unpack pinned cmake deps into debian/vendor/ for an offline
 # dpkg-buildpackage. Network is allowed here only — not inside debian/rules.
 #
-# Includes nested deps pulled by kaldi-native-fbank / kaldi-decoder
-# (kissfft, kaldifst, eigen).
+# Includes nested deps pulled by kaldi-native-fbank / kaldi-decoder /
+# kaldi-hmm-gmm (kissfft, kaldifst, eigen).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,15 +63,33 @@ fetch_one() {
 # Top-level sherpa FetchContent pins (cmake/*.cmake)
 fetch_one \
   kaldi-native-fbank \
-  1.22.3 \
-  "https://github.com/csukuangfj/kaldi-native-fbank/archive/refs/tags/v1.22.3.tar.gz" \
-  "9176cc66fc7ce1edf85cf355b06e320c57db6297df74277f575183468893cf61"
+  1.24.0 \
+  "https://github.com/csukuangfj/kaldi-native-fbank/archive/refs/tags/v1.24.0.tar.gz" \
+  "ac3dd6f752a26833bbd64039ef2e96c3bbbc3499f34e97436523fac755aff6f9"
+
+fetch_one \
+  kaldi-native-io \
+  1.23.2 \
+  "https://github.com/csukuangfj/kaldi_native_io/archive/refs/tags/v1.23.2.tar.gz" \
+  "8c0eadd3aa2d9cafe62e82c2e3075a57bc41cac7e83f9553671413f07b070426"
+
+fetch_one \
+  utf8proc \
+  2.12.0 \
+  "https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v2.12.0.tar.gz" \
+  "f564011d38b2888d583d510b08e69ffa15aa117155db1b9b49ef1dfe1fa25111"
 
 fetch_one \
   kaldi-decoder \
-  0.3.0 \
-  "https://github.com/k2-fsa/kaldi-decoder/archive/refs/tags/v0.3.0.tar.gz" \
-  "b9f34cfb4fd3b1344100eead79ef4d37aa15962274b9e3056de345021f76a1b0"
+  0.6.5 \
+  "https://github.com/k2-fsa/kaldi-decoder/archive/refs/tags/v0.6.5.tar.gz" \
+  "05ff4b0350eb6e18f670d0c78903b3c5dab436e4321dffd90ef14f26ea6d7c85"
+
+fetch_one \
+  kaldi-hmm-gmm \
+  1.4.0 \
+  "https://github.com/csukuangfj/kaldi-hmm-gmm/archive/refs/tags/v1.4.0.tar.gz" \
+  "8bf0e2e13fe9f2a8d24ac6cc8ec74baba2e7d97dbe75da6b2733b0733b02d59b"
 
 fetch_one \
   simple-sentencepiece \
@@ -87,14 +105,15 @@ fetch_one \
   "497103e664168ebe39580b757adbe616f6cf85a16572af581ca7bc42d0ab13fd" \
   zip
 
-# Nested: kaldi-decoder → kaldifst
+# Nested: kaldi-decoder / kaldi-hmm-gmm → kaldifst
 fetch_one \
   kaldifst \
-  1.8.0 \
-  "https://github.com/k2-fsa/kaldifst/archive/refs/tags/v1.8.0.tar.gz" \
-  "3f247b7e5a2409071202f5e2bc6200060f66728c0a3443c03923ad2723e040b3"
+  1.9.2 \
+  "https://github.com/k2-fsa/kaldifst/archive/refs/tags/v1.9.2.tar.gz" \
+  "8007cfde794f6c5e287d0e5e22753c1cf3503c9b02512fbcd6dc5d75e5b41fa2"
 
-# Nested: kaldi-decoder → eigen (pin 5.0.1; distro eigen is older)
+# Nested: kaldi-native-fbank / kaldi-decoder / kaldi-hmm-gmm → eigen
+# (pin 5.0.1; distro eigen is older)
 fetch_one \
   eigen \
   5.0.1 \
@@ -104,8 +123,8 @@ fetch_one \
 # Nested: kaldifst / sherpa → openfst (sherpa cmake pin)
 fetch_one \
   openfst \
-  1.8.5-2026-07-09 \
-  "https://github.com/csukuangfj/openfst/archive/refs/tags/v1.8.5-2026-07-09.tar.gz" \
-  "2ff712a32952fcb01d351121a6bc8ccf4fdc6b2aa06ce8df2b3095dedd518c0e"
+  1.8.5-2026-11-21 \
+  "https://github.com/csukuangfj/openfst/archive/refs/tags/v1.8.5-2026-11-21.tar.gz" \
+  "9ea090fd9b17cf4edfbc47ab49f0645d1b70eb48cd21047c1897509c379a9ef1"
 
 echo "All vendor trees ready under ${VENDOR_DIR}" >&2
