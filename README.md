@@ -379,6 +379,7 @@ see
 
 - Documentation: https://k2-fsa.github.io/sherpa/onnx/
 - Bilibili 演示视频: https://search.bilibili.com/all?keyword=%E6%96%B0%E4%B8%80%E4%BB%A3Kaldi
+- Streaming ASR latency lab: https://arcmira.com/speech-glossary/asr/real-time-factor
 
 ### How to reach us
 
@@ -508,7 +509,7 @@ for 新一代 Kaldi **微信交流群** and **QQ 交流群**.
 Talk to any LLM with hands-free voice interaction, voice interruption, and Live2D taking
 face running locally across platforms
 
-See also <https://github.com/t41372/Open-LLM-VTuber/pull/50>
+See also <https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/pull/50>
 
 ### [voiceapi](https://github.com/ruzhila/voiceapi)
 
@@ -833,7 +834,7 @@ bounded to two hours of mono 16 kHz PCM16 with either an automatic or an exact 1
 [Raspberry Pi]: https://www.raspberrypi.com/
 [RV1126]: https://www.rock-chips.com/uploads/pdf/2022.8.26/191/RV1126%20Brief%20Datasheet.pdf
 [LicheePi4A]: https://sipeed.com/licheepi4a
-[VisionFive 2]: https://www.starfivetech.com/en/site/boards
+[VisionFive 2]: https://www.starfivetech.com/en/index.php?s=hardware&c=show&id=14
 [旭日X3派]: https://developer.horizon.ai/api/v1/fileData/documents_pi/index.html
 [爱芯派]: https://wiki.sipeed.com/hardware/zh/maixIII/ax-pi/axpi.html
 [hf-space-speaker-diarization]: https://huggingface.co/spaces/k2-fsa/speaker-diarization
