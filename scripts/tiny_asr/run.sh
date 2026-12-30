@@ -8,6 +8,7 @@ base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/$revision
 lang=${1:-ko}
 pack=$lang
 locale=
+arch=zapformer
 case "$lang" in
   ko)
     source_model="original Korean"
@@ -50,26 +51,64 @@ case "$lang" in
       lo) locale=lo_la ;;
     esac
     ;;
+  zh-hans | zh-hant)
+    pack=zh
+    arch=zipformer
+    source_model="dequantized Chinese"
+    weights=model.dequantized.safetensors
+    sha256=f875fb6aae8cde09a5df1f503e88560db878f52d5c324ba59590c3938f0bdb15
+    locale=cmn_hans_cn
+    lang=${lang/zh-h/zh-H}
+    ;;
+  fr | de)
+    pack=fr-de
+    arch=zipformer
+    source_model="dequantized French and German"
+    weights=model.dequantized.safetensors
+    sha256=19893e6e4377780f2636779680c6eedee512498f2fb7038c7a78d9e093e5c70b
+    locale=${lang}_$lang
+    ;;
+  en | es | it | pt)
+    pack=en-es-it-pt
+    arch=zipformer
+    source_model="original English, Spanish, Italian and Portuguese"
+    weights=model.safetensors
+    sha256=d1e1800a1db4a6ea9c4d1f019bc933efa05076c44087b348a7c77e1a2bc85532
+    case "$lang" in
+      en) locale=en_us ;;
+      es) locale=es_419 ;;
+      it) locale=it_it ;;
+      pt) locale=pt_br ;;
+    esac
+    ;;
   *)
-    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo]" >&2
+    echo "Usage: $0 [ko|ja|lt|lv|kk|ky|th|lo|zh-hans|zh-hant|fr|de|en|es|it|pt]" >&2
     exit 1
     ;;
 esac
 
-package=sherpa-onnx-tiny-asr-zapformer-$lang
+package=sherpa-onnx-tiny-asr-$arch-${lang,,}
 checkpoint=checkpoint-$pack
 mkdir -p recipe "$checkpoint" "$package/test_wavs"
 fetch() {
   curl -fLsS --retry 3 "$1" -o "$2"
 }
 
-# Only the inference layers are needed. Exclude imports used exclusively
-# by training and the recipe's standalone tests (k2 and icefall).
-for name in decoder encoder_interface joiner scaling zap_subsampling zapformer \
-            zapformer_modules zapformer_utils; do
-  fetch "$base/train/zapformer_v10/$name.py" "recipe/$name.py.orig"
-  sed -e '/^import k2$/d' -e '/^from icefall.utils import /d' \
-    "recipe/$name.py.orig" > "recipe/$name.py"
+names=(decoder encoder_interface joiner scaling)
+if [[ $arch == zapformer ]]; then
+  recipe=zapformer_v10
+  names+=(zap_subsampling zapformer zapformer_modules zapformer_utils)
+else
+  recipe=zipformer_v9a
+  names+=(scaling_converter subsampling zipformer)
+fi
+
+# Only the training code requires k2 and icefall.
+for name in "${names[@]}"; do
+  fetch "$base/train/$recipe/$name.py" "recipe/$name.py.orig"
+  sed -e '/^import k2$/d' \
+    -e 's/^from icefall.utils import torch_autocast$/from torch.cuda.amp import autocast as torch_autocast/' \
+    -e '/^from icefall.utils import /d' "recipe/$name.py.orig" > "recipe/$name.py"
 done
 export PYTHONPATH="$PWD/recipe${PYTHONPATH:+:$PYTHONPATH}"
 
@@ -89,13 +128,13 @@ PY
 fetch "$base/LICENSE" "$package/LICENSE"
 cat > "$package/README.md" <<EOF
 ---
-language: $lang
+language: ${lang%%-*}
 license: gpl-3.0
 pipeline_tag: automatic-speech-recognition
 base_model: TelegramMessenger/TinyASR
 ---
 
-# TinyASR Zapformer ($lang)
+# TinyASR ${arch^} ($lang)
 
 These ONNX models come from the [$source_model checkpoint](${base/resolve/blob}/checkpoints/float32/$pack/$weights)
 in [TelegramMessenger/TinyASR](${base/resolve/tree}).
@@ -120,6 +159,14 @@ else
   echo "The [test audio](${audio/resolve/tree}/test_wavs) comes from a separate repository." >> "$package/README.md"
 fi
 
+if [[ $arch == zipformer ]]; then
+  cat >> "$package/README.md" << 'EOF'
+
+For native inference, use a sherpa-onnx build with
+[TinyASR Zipformer support](https://github.com/k2-fsa/sherpa-onnx/pull/4641).
+EOF
+fi
+
 cd "$package"
 args=(--checkpoint "../$checkpoint/$weights" --language "$lang")
 python3 "$scripts/export_onnx.py" "${args[@]}"
@@ -127,10 +174,18 @@ ls -lh ./*.onnx
 python3 "$scripts/verify_export.py" "${args[@]}" test_wavs/*.wav
 
 for suffix in onnx int8.onnx; do
-  echo "Testing encoder.$suffix, decoder.$suffix and joiner.$suffix"
+  decoder=decoder.$suffix
+  if [[ ! -f $decoder ]]; then
+    decoder=decoder.onnx
+    cat >> README.md << 'EOF'
+The INT8 package keeps the recurrent decoder in FP32. Use
+`decoder.onnx` with `encoder.int8.onnx` and `joiner.int8.onnx`.
+EOF
+  fi
+  echo "Testing encoder.$suffix, $decoder and joiner.$suffix"
   python3 "$scripts/test_onnx.py" \
     --encoder "encoder.$suffix" \
-    --decoder "decoder.$suffix" \
+    --decoder "$decoder" \
     --joiner "joiner.$suffix" \
     --tokens tokens.txt \
     --wav "test_wavs/${samples[0]}"
